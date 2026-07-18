@@ -1,0 +1,24 @@
+services:
+  caddy:
+    # 로컬 개발 시 자체 서명 HTTPS 인증서로 인한 브라우저 경고(HSTS 캐시가 있으면
+    # "넘어가기" 버튼조차 안 뜨는 경우가 있다)를 피하기 위해 평범한 HTTP로 띄운다.
+    # 운영 배포에서는 이 override 없이 원본 Caddyfile(자동 HTTPS)이 사용된다.
+    volumes:
+      - ./infra/caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+
+  db:
+    ports:
+      # 다른 프로젝트가 5432를 점유하고 있을 수 있으므로 호스트 쪽만 5433으로 매핑한다.
+      - "5433:5432"
+
+  backend:
+    volumes:
+      - ./backend/app:/app/app
+    environment:
+      COOKIE_SECURE: "false"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # frontend: production 이미지(node server.js, standalone 산출물)를 그대로 사용한다.
+  # 이 Dockerfile은 멀티스테이지 빌드라 최종 이미지에 src/전체 devDependencies가 없으므로
+  # `npm run dev`로 오버라이드할 수 없다. 소스 hot-reload가 필요하면 `cd frontend && npm run dev`를
+  # 컨테이너 밖에서 직접 실행하는 편이 간단하다.
